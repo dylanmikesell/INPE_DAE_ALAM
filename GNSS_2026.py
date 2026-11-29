@@ -11,9 +11,11 @@ import datetime
 import juliandate as jd
 import gpsdatetime as gt
 import pymap3d as pm
-
+#import xarray
+#xarray.set_options(use_new_combine_kwarg_defaults=True)
 
 close('all')
+lon_ep=-44;lat_ep=-20
 
 def decompress_file(fnc):
     if fnc.endswith('.gz'):
@@ -25,6 +27,10 @@ def decompress_file(fnc):
     elif fnc.endswith('.Z'):
         fn = fnc[:-2]
         subprocess.run(['uncompress', fnc])
+        return fn
+    elif fnc.endswith('.zip'):
+        fn = fnc[:-4]
+        subprocess.run(['unzip', fnc])
         return fn
     return fnc
 
@@ -65,8 +71,8 @@ def gal_utctoweekseconds(utc,leapseconds):
     return (gps_week,gps_seconds_of_week)
 
 #%%
-def sat_ephimeries():
-    fn='ELKO00USA_R_20182100000_01D_MN.rnx'
+def sat_ephimeries(fnn):
+    fn=fnn#'ELKO00USA_R_20182100000_01D_MN.rnx'
     #fn='salu3451.21n'
     info = gr.rinexinfo(fn)
     print ('NAVIGATION RINEX',info)
@@ -91,10 +97,10 @@ def sat_ephimeries():
     return satellites[0:len(eph_all)],eph_name,eph_all
 
 #%%
-def kepler_orbit_all(ti,tf,dt,nt):
+def kepler_orbit_all(fnn,ti,tf,dt,nt):
     t=np.linspace(ti,tf+dt,nt)
     
-    satellites,eph_name,eph_all=sat_ephimeries()
+    satellites,eph_name,eph_all=sat_ephimeries(fnn)
     
     eph_all=np.array(eph_all)
     
@@ -221,68 +227,68 @@ def ipp_traj(sat_x,sat_y,sat_z,obs_x,obs_y,obs_z,lon_r,lat_r):
 
 #%%
 def tec_calc (i_so,info,obs,prn,obs_ty):
-    if char.find(prn[i_so],'G')==0:
-        f1 = 1575.42e6;f2 = 1227.60e6;f5=1176.45e+06
-        f_1=f1;f_2=f2
-        lf1=obs.data_vars['L1'].values[:,i_so]
-        lf2=obs.data_vars['L2'].values[:,i_so]
-    if char.find(prn[i_so],'R')==0:#GLONASS
-        f4=1600.99e6;f2=1248.06e6 #L1/L2
-        f_1=f4;f_2=f2
-        lf1=obs.data_vars['L1'].values[:,i_so]
-        lf2=obs.data_vars['L2'].values[:,i_so]
-    if char.find(prn[i_so],'E')==0:#GALILEO
-        f1=1575.42e6;f5=1176.45e6 #L1/L5
-        f_1=f5;f_2=f1
-        lf1=obs.data_vars['L1'].values[:,i_so]
-        lf2=obs.data_vars['L5'].values[:,i_so]
-    if char.find(prn[i_so],'C')==0:#BEIDOU
-        f1=1575.42e6;f5=1176.45e6 #L1/L5
-        f_1=f1;f_2=f5
-        lf1=obs.data_vars['L1'].values[:,i_so]
-        lf2=obs.data_vars['L5'].values[:,i_so]
-    if char.find(prn[i_so],'S')==0:#SBAS
-        f1=1575.42e6;f5=1176.45e6 #L1/L5
-        f_1=f1;f_2=f5
-        lf1=obs.data_vars['L1'].values[:,i_so]
-        lf2=obs.data_vars['L5'].values[:,i_so]
-    
-    
     # if char.find(prn[i_so],'G')==0:
-    #     if int(info['version'])<3:obs_tys=obs_ty
-    #     if int(info['version'])==3:obs_tys=obs_ty['G']
-    #     f1 = 1575.42e6;f2 = 1227.60e6;f5=1176.45e+06
-    #     f_1=f1;f_2=f2
-    #     lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
-    #     lf2=obs[obs_tys[abs(char.find(obs_tys,'L2')).argmin()]].values[:,i_so]
-    # if char.find(prn[i_so],'R')==0:#GLONASS
-    #     if int(info['version'])<3:obs_tys=obs_ty
-    #     if int(info['version'])==3:obs_tys=obs_ty['R']
-    #     f4=1600.99e6;f2=1248.06e6 #L1/L2
-    #     f_1=f4;f_2=f2
-    #     lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
-    #     lf2=obs[obs_tys[abs(char.find(obs_tys,'L2')).argmin()]].values[:,i_so]
-    # if char.find(prn[i_so],'E')==0:#GALILEO
-    #     if int(info['version'])<3:obs_tys=obs_ty
-    #     if int(info['version'])==3:obs_tys=obs_ty['E']
-    #     f1=1575.42e6;f5=1176.45e6 #L1/L5
-    #     f_1=f1;f_2=f5
-    #     lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
-    #     lf2=obs[obs_tys[abs(char.find(obs_tys,'L5')).argmin()]].values[:,i_so]
-    # if char.find(prn[i_so],'C')==0:#BEIDOU
-    #     if int(info['version'])<3:obs_tys=obs_ty
-    #     if int(info['version'])==3:obs_tys=obs_ty['C']
-    #     f1=1575.42e6;f5=1176.45e6 #L1/L5
-    #     f_1=f1;f_2=f5
-    #     lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
-    #     lf2=obs[obs_tys[abs(char.find(obs_tys,'L5')).argmin()]].values[:,i_so]
-    # if char.find(prn[i_so],'S')==0:#SBAS
-    #     if int(info['version'])<3:obs_tys=obs_ty
-    #     if int(info['version'])==3:obs_tys=obs_ty['S']
-    #     f1=1575.42e6;f5=1176.45e6 #L1/L5
-    #     f_1=f1;f_2=f5
-    #     lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
-    #     lf2=obs[obs_tys[abs(char.find(obs_tys,'L5')).argmin()]].values[:,i_so]
+#         f1 = 1575.42e6;f2 = 1227.60e6;f5=1176.45e+06
+#         f_1=f1;f_2=f2
+#         lf1=obs.data_vars['L1'].values[:,i_so]
+#         lf2=obs.data_vars['L2'].values[:,i_so]
+#     if char.find(prn[i_so],'R')==0:#GLONASS
+#         f4=1600.99e6;f2=1248.06e6 #L1/L2
+#         f_1=f4;f_2=f2
+#         lf1=obs.data_vars['L1'].values[:,i_so]
+#         lf2=obs.data_vars['L2'].values[:,i_so]
+#     if char.find(prn[i_so],'E')==0:#GALILEO
+#         f1=1575.42e6;f5=1176.45e6 #L1/L5
+#         f_1=f5;f_2=f1
+#         lf1=obs.data_vars['L1'].values[:,i_so]
+#         lf2=obs.data_vars['L5'].values[:,i_so]
+#     if char.find(prn[i_so],'C')==0:#BEIDOU
+#         f1=1575.42e6;f5=1176.45e6 #L1/L5
+#         f_1=f1;f_2=f5
+#         lf1=obs.data_vars['L1'].values[:,i_so]
+#         lf2=obs.data_vars['L5'].values[:,i_so]
+#     if char.find(prn[i_so],'S')==0:#SBAS
+#         f1=1575.42e6;f5=1176.45e6 #L1/L5
+#         f_1=f1;f_2=f5
+#         lf1=obs.data_vars['L1'].values[:,i_so]
+#         lf2=obs.data_vars['L5'].values[:,i_so]
+    
+    
+    if char.find(prn[i_so],'G')==0:
+         if int(info['version'])<3:obs_tys=obs_ty
+         if int(info['version'])==3:obs_tys=obs_ty['G']
+         f1 = 1575.42e6;f2 = 1227.60e6;f5=1176.45e+06
+         f_1=f1;f_2=f2
+         lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
+         lf2=obs[obs_tys[abs(char.find(obs_tys,'L2')).argmin()]].values[:,i_so]
+    if char.find(prn[i_so],'R')==0:#GLONASS
+         if int(info['version'])<3:obs_tys=obs_ty
+         if int(info['version'])==3:obs_tys=obs_ty['R']
+         f4=1600.99e6;f2=1248.06e6 #L1/L2
+         f_1=f4;f_2=f2
+         lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
+         lf2=obs[obs_tys[abs(char.find(obs_tys,'L2')).argmin()]].values[:,i_so]
+    if char.find(prn[i_so],'E')==0:#GALILEO
+         if int(info['version'])<3:obs_tys=obs_ty
+         if int(info['version'])==3:obs_tys=obs_ty['E']
+         f1=1575.42e6;f5=1176.45e6 #L1/L5
+         f_1=f1;f_2=f5
+         lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
+         lf2=obs[obs_tys[abs(char.find(obs_tys,'L5')).argmin()]].values[:,i_so]
+    if char.find(prn[i_so],'C')==0:#BEIDOU
+         if int(info['version'])<3:obs_tys=obs_ty
+         if int(info['version'])==3:obs_tys=obs_ty['C']
+         f1=1575.42e6;f5=1176.45e6 #L1/L5
+         f_1=f1;f_2=f5
+         lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
+         lf2=obs[obs_tys[abs(char.find(obs_tys,'L5')).argmin()]].values[:,i_so]
+    if char.find(prn[i_so],'S')==0:#SBAS
+         if int(info['version'])<3:obs_tys=obs_ty
+         if int(info['version'])==3:obs_tys=obs_ty['S']
+         f1=1575.42e6;f5=1176.45e6 #L1/L5
+         f_1=f1;f_2=f5
+         lf1=obs[obs_tys[abs(char.find(obs_tys,'L1')).argmin()]].values[:,i_so]
+         lf2=obs[obs_tys[abs(char.find(obs_tys,'L5')).argmin()]].values[:,i_so]
 
     
     # lf1[np.isnan(lf1)!=0] = 0
@@ -297,7 +303,7 @@ def tec_calc (i_so,info,obs,prn,obs_ty):
     return tec
 
 #%%
-def obs_rinex_to_tec(fnc):
+def obs_rinex_to_tec(fnc,fnn):
     #fn= decompress_file(fnc)
     info = gr.rinexinfo(fnc)
     #print ('OBSERVATION RINEX INFO',info)
@@ -307,7 +313,7 @@ def obs_rinex_to_tec(fnc):
     btime=hdr['TIME OF FIRST OBS'].split()
     #etime=hdr['TIME OF LAST OBS'].split()
     print (sta_name,btime)
-    b_str=btime[0]+'-'+btime[1]+'-'+btime[2]+'T'+'09:00'
+    b_str=btime[0]+'-'+btime[1]+'-'+btime[2]+'T'+'13:00'
     e_str=btime[0]+'-'+btime[1]+'-'+btime[2]+'T'+'16:00'
     
     try:
@@ -324,11 +330,13 @@ def obs_rinex_to_tec(fnc):
     if int(info['version'])==3:
          obs_ty=hdr.get('fields')
         
-    dto=float(hdr.get('INTERVAL'));n_skip=int(180/dto)
+    #dto=float(hdr.get('INTERVAL'));n_skip=int(2*dto/dto)
+    dto=15;n_skip=int(1*dto/dto)
     prn = obs['sv'].values
     times = obs.time
     
-
+    if len(times)==0:
+    	return None
     ts = gr.to_datetime(obs.time)
     tis=3600*ts[0].hour+60*ts[0].minute+ts[0].second
     tfs=3600*ts[-1].hour+60*ts[-1].minute+ts[-1].second
@@ -345,8 +353,8 @@ def obs_rinex_to_tec(fnc):
     
     lat_rec, lon_rec, h_rec =obs.position_geodetic
     lat_r=radians(lat_rec);lon_r=radians(lon_rec+360)
-       
-    satellites,x,y,z,t=kepler_orbit_all(ti,tf, n_skip*dto,int(len(times)/n_skip))
+    
+    satellites,x,y,z,t=kepler_orbit_all(fnn,ti,tf, n_skip*dto,int(len(times)/n_skip))
     
     #print ('NAVIGATION SATELLITES=',satellites)
     #print ('OBSERVATION SATELLITES=',prn)
@@ -382,33 +390,67 @@ def obs_rinex_to_tec(fnc):
         lon_ip=lon_ipp[abs(dl)<(90-abs(el_angle))/8]#[logical_and(abs(dl)<elmx/2,abs(el_angle)>elmx)]
         lat_ip=lat_ipp[abs(dl)<(90-abs(el_angle))/8]#[logical_and(abs(dl)<elmx/2,abs(el_angle)>elmx)]
         t_ip=linspace(ts_h[0],ts_h[-1],len(el_angle))[abs(dl)<(90-abs(el_angle))/8]#[logical_and(abs(dl)<elmx/2,abs(el_angle)>elmx)]
-        tec_ip=tec[0:-1][abs(dl)<(90-abs(el_angle))/8]#[logical_and(abs(dl)<elmx/2,abs(el_angle)>elmx)]
+        tec_ip=tec[0:][abs(dl)<(90-abs(el_angle))/8]#[logical_and(abs(dl)<elmx/2,abs(el_angle)>elmx)]
         tecn=tec_ip[abs(tec_ip)>0];tn=t_ip[abs(tec_ip)>0]
         
-        figure(1,(12,12))
-        plot(lon_ip,lat_ip,'o')
-        plot(lon0,lat0,'*')  
-        #text(lon_ip[0],lat_ip[0],prn[i_so])
+        ds_ep=sqrt((abs(abs(lon_ep)-abs(lon_ip.mean()-360)))**2.+(abs(abs(lat_ep)-abs(lat_ip.mean())))**2.)
         
-        figure(2,(12,12))
-        plot(tn,tecn,'o')
-        axis((ts_h[0],ts_h[-1],-200,200))
-        draw()
+        if ds_ep<11 and len(tn)>240:# and prn[i_so]=='G29':
+            figure(1,(12,12))
+            plot(lon_ip-360,lat_ip,'o',markersize=2)
+            plot(lon0-360,lat0,'ks',markersize=7)
+            plot(lon_ep,lat_ep,'b*',markersize=10)  
+            text(lon_ip[0]-360,lat_ip[0],prn[i_so])
         
-    return times, tec, prn, lon_ipp, lat_ipp, lon_r, lat_r, satellites, x, y, z#,el, az
+            figure(2,(12,12))
+            plot(tn,tecn,'o',markersize=2)
+            xlim(ts_h[0]-0.5,ts_h[-1]+0.5)#
+            
+            figure(3,(12,12))
+            #for imode in range (1,2):
+            nmode=int(len(tn)/12)
+            win=ones((nmode,))/nmode
+            dtec=tecn-convolve(tecn,win,mode='same')
+            subplot(1,1,1)
+            plot(tn,100*ds_ep+100*dtec,'ko',markersize=2)
+            axis((ts_h[0]+0.5,ts_h[-1]-0.5,0,1000))
+            
+            draw()
+            plot_data.append((ds_ep,tn,dtec))
+          
+    return plot_data#times, tec, prn, lon_ipp, lat_ipp, lon_r, lat_r, satellites, x, y, z#,el, az
 
 
 #%%
-fl =['salu3451.21d']#
+#fl =['salu3451.21d']#
 #fl=['pbjp3541.25d']
 #fl=['SALU00BRA_R_20213450000_01D_15S_MO.crx.gz']#
+fnn=['/home/alam/INPE/GNSS_NOVO/TEC/ELKO00USA_R_20182100000_01D_MN.rnx']
 
 plot_data = []
-#fl = glob.glob('/home/alam/INPE/GNSS_NOVO/TEC/ncedc.2019.185/*.19d.Z')
+#fl = sorted(glob.glob('/home/alam/INPE/GNSS_NOVO/TEC/2019_025/*.zip'))  #RINEX(.d,.n)<3
+fl = sorted(glob.glob('/home/alam/INPE/GNSS_NOVO/TEC/2019_025_RX3/*.gz'))  #RINEX(MO.crx,MN.crx)=>3
 #print (fl)
-for fn in fl:
-   print (fn)
-   f=obs_rinex_to_tec(fn)
+for fnc in fl:
+   from pathlib import Path
+   p=Path(fnc)
+   dir_name=str(p.parent)
+   print (fnc,dir_name)
+   os.chdir(dir_name+'/')
+   fn= decompress_file(fnc)
+   print (fnc[:-4])
+#   try:
+     #f=obs_rinex_to_tec(fnc[:-4]+'.19d',fnc[:-4]+'.19n')	#RINEX<3
+   f=obs_rinex_to_tec(fn,fnn[0])	#RINEX=>3
+#     for i in range (len(f[:][:])):
+#     	ds_ep=f[i][0];tn=f[i][1];dtec=f[i][2]
+#     	figure(4,(12,12))
+#     	plot(tn,100*ds_ep+100*dtec,'ko',markersize=2)
+#     	axis((tn[0],tn[-1],0,1000))
+#   except Exception as e:
+#        print(f"Error: {e}")
+#        continue
+show()
 
 #%%
 # def weeksecondstoutc(gpsweek,gpsseconds,leapseconds):

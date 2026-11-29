@@ -8,6 +8,8 @@ import os
 import sys
 import contextlib
 from io import StringIO
+from pyqt_line_number_widget import LineNumberWidget
+from pyqt_find_replace_text_widget.findReplaceTextWidget import FindReplaceTextWidget
 
 # Creating main window class
 class MainWindow(QMainWindow):
@@ -24,14 +26,31 @@ class MainWindow(QMainWindow):
 
         # creating a QPlainTextEdit object
         self.editor = QPlainTextEdit()
+        #self.editor.setStyleSheet("color: blue;"
+        #                "background-color: lightgrey;"
+        #                "selection-color: green;"
+        #                "selection-background-color: lightgreen;");
 
         # setting font to the editor
         fixedfont = QFontDatabase.systemFont(QFontDatabase.FixedFont)
-        fixedfont.setPointSize(12)
+        fixedfont.setPointSize(11)
         self.editor.setFont(fixedfont)
+        font = self.editor.font()
+        fontMetrics = QFontMetricsF(font)
+        spaceWidth = fontMetrics.width(' ')
+        self.editor.setTabStopDistance(spaceWidth * 4)
+        
+        self.editor.textChanged.connect(self.line_widget)
+        self.lineWidget = LineNumberWidget(self.editor)
+        layout.addWidget(self.lineWidget)
+        
+        #self.fr = FindReplaceTextWidget(self.editor)
+        #layout.addWidget(self.fr)#,alignment=AlignRight)
+        #layout.addLayout(lay_rf)
+
         
         self.output_widget = QTextEdit(self)
-
+        self.output_widget.setStyleSheet("color: white;" "background-color:black;")
 
         # self.path holds the path of the currently open file.
         # If none, we haven't got a file open yet (or creating new).
@@ -180,6 +199,17 @@ class MainWindow(QMainWindow):
         edit_toolbar.addAction(select_action)
         edit_menu.addAction(select_action)
 
+        # comment action
+        comment_action = QAction("Comment", self)
+        comment_action.setStatusTip("Comment")
+
+        # when this triggered select the whole text
+        comment_action.triggered.connect(self.toggle_comment)
+
+        # adding this to menu and tool bar
+        edit_toolbar.addAction(comment_action)
+        edit_menu.addAction(comment_action)
+        
 
         # wrap action
         wrap_action = QAction("Wrap text to window", self)
@@ -363,21 +393,28 @@ class MainWindow(QMainWindow):
                 print(traceback.format_exc())
     	output = output_stream.getvalue()
     	self.output_widget.setPlainText(output)
-	
-	# Back up the reference to the exceptionhook
-	#sys._excepthook = sys.excepthook
-
-	#def my_exception_hook(exctype, value, traceback):
-	#	# Print the error and traceback
-	#	print(exctype, value, traceback)
-	#	# Call the normal Exception hook after
-	#	sys._excepthook(exctype, value, traceback)
-	#	sys.exit(1)
-
-	# Set the exception hook to our wrapping function
-	#sys.excepthook = my_exception_hook
-
+    	
+    def toggle_comment(self):#, text: str):
+        cursor=self.editor.textCursor()
+        #text=cursor.selectedText()
+        text=cursor.selection().toPlainText()
+        print (text)
+        lines = text.split('\n')
+        print (lines)
+        toggled_lines = []
+        for line in lines:
+            if line.startswith('#'):
+                toggled_lines.append(line[1:].lstrip())
+            else:
+                toggled_lines.append("# " + line)
+        print ('\n'.join(toggled_lines))
+        self.editor.insertPlainText('\n'.join(toggled_lines))
+        #return tx_rp#'\n'.join(toggled_lines)
         
+    def line_widget(self):
+    	n = int(self.editor.document().lineCount())
+    	self.lineWidget.changeLineCount(n)
+    
 
 # drivers code
 if __name__ == '__main__':
